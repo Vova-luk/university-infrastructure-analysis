@@ -1,0 +1,49 @@
+@startuml sequence-structure
+title КНТ-1. Получить дерево инфраструктуры
+
+skinparam shadowing false
+hide footbox
+
+actor "Сотрудник" as Reader
+actor "Оператор\nИТ-службы" as Operator
+actor "Дежурный\nИТ-службы" as Duty
+participant "Сервер BI" as BI
+participant "Внутренний API\nструктуры ВолгГМУ" as Source
+database "Хранилище BI" as Store
+
+Operator -> BI : Запустить обновление по регламенту
+BI -> Source : REST / HTTPS\nGET дерева · Basic, Accept: application/json
+
+alt HTTP 200 и годное дерево в пределах 20 с
+  Source --> BI : JSON согласованного дерева
+  BI -> BI : Проверить формат и состав
+  BI -> Store : Сохранить и опубликовать новый срез целиком
+  Store --> BI : Версия и время успешной загрузки
+  BI -> BI : Записать успех в журнал
+  BI --> Operator : Обновление выполнено
+else Неудачное обновление
+  alt HTTP 200 с негодным телом
+    Source --> BI : Тело ответа
+    BI -> BI : Проверка не пройдена
+  else HTTP 401, 403 или иной статус кроме 200
+    Source --> BI : Код ответа
+  else Таймаут, ошибка TLS или соединения
+    note over BI, Source
+      Полный ответ за 20 с не получен
+      либо соединение не установлено.
+    end note
+  end
+  BI -> BI : Зафиксировать отказ\nАктивный срез оставить прежним
+  BI --> Operator : Состояние ошибки
+  BI --> Duty : Сигнал по НФТ-12
+  Reader -> BI : Открыть BI
+  alt Есть рабочий срез
+    BI -> Store : Читать предыдущий рабочий срез
+    Store --> BI : Данные и время успешной загрузки
+    BI --> Reader : Данные, предупреждение и время успешной загрузки
+  else Рабочего среза ещё нет
+    BI --> Reader : Ошибка и возможность повтора
+  end
+end
+
+@enduml

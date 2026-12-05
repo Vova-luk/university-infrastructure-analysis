@@ -1,0 +1,29 @@
+@startuml landscape
+title Контур систем. Анализ инфраструктуры университета
+
+top to bottom direction
+skinparam linetype polyline
+skinparam shadowing false
+skinparam nodesep 55
+skinparam ranksep 55
+
+actor "Сотрудник\nуниверситета" as Reader
+actor "Оператор\nИТ-службы" as Operator
+
+rectangle "Внутренний контур университета" {
+  rectangle " " as BICase {
+    component "Веб-интерфейс BI Case" as Web
+    component "Сервер BI Case\nАдаптер, права, расчёты и Excel" as BI
+    database "Хранилище BI\nСрезы и редакции методики" as Store
+  }
+
+  component "Существующий API структуры ВолгГМУ\nПервичный реестр" as Source
+}
+
+Reader -down-> Web : HTTPS\nдерево, карточка, сводка, Excel
+Operator -down-> Web : HTTPS\nуправление обновлением
+Web -down-> BI : HTTPS\nзапросы к серверу BI
+BI -down-> Store : публикация и чтение\nсогласованных версий
+BI -right-> Source : КНТ-1 · REST / HTTPS\nGET дерева, ответ JSON
+
+@enduml
